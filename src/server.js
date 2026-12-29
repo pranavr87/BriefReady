@@ -155,7 +155,7 @@ export async function handleAPI(request, env) {
   counter.n++;
 
   // Keep the current model for diagnosis.
-  const model = env.GEMINI_MODEL || 'gemini-3.8-flash';
+  const model = env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 
   const payload = {
     systemInstruction: {
