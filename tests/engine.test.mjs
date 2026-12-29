@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {analyze,runFixtures,metrics,checklist,confirmItem,diff,formatBrief} from '../src/engine.js';
+for(const r of runFixtures())test(r.name,()=>assert.equal(r.passed,true,r.actual+' vs '+r.expected));
+test('Reject invented model evidence',()=>assert.equal(analyze('Build a website.',[{field:'features',quote:'Add login',value:'login'}]).model.rejected,1));
+test('Retain exact model quote but require human confirmation',()=>{const r=analyze('Build a bespoke invoicing module.',[{field:'features',quote:'bespoke invoicing module',value:'invoicing module'}]);assert.equal(r.model.accepted,1);assert.equal(r.items.find(x=>x.origin==='gemini').status,'Unclear')});
+test('Exclusion never in checklist',()=>{let r=analyze('Build a website. No login.');assert.ok(!checklist(r.items).some(x=>x.id==='login'));assert.match(formatBrief(r.items),/Login \/ authentication: excluded/)});
+test('Clarification provenance and score',()=>{let r=analyze('Build a website.');let m=metrics(r.items);let next=confirmItem(r.items,'deadline','20 January 2027');assert.equal(next.find(x=>x.id==='deadline').origin,'human');assert.ok(metrics(next).readiness>m.readiness)});
+test('Revision detects changed exclusion',()=>{assert.ok(diff(analyze('Build a website. No login.').items,analyze('Build a website. Include login.').items).some(x=>x.id==='login'))});
+test('Reject blank and long requests',()=>{assert.throws(()=>analyze('  '));assert.throws(()=>analyze('a'.repeat(10001)))});
