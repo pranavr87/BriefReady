@@ -37,7 +37,7 @@ const FEATURES=[
  ['analytics','Analytics',/\b(?:analytics dashboard|analytics|reporting dashboard|reports)\b/gi],
  ['maps','Maps',/\b(?:map integration|google maps|location tracking|maps?)\b/gi],
  ['responsive','Responsive layout',/\b(?:fully responsive|mobile[- ]responsive|responsive design|responsive layout|responsive|mobile[- ]friendly|work(?:s)? on mobile|mobile support|support(?:s)? mobile devices|mobile compatibility|mobile devices)\b/gi],
- ['product-management','Product management',/\b(?:product management|manage products|add.{0,50}products|edit.{0,50}products|update.{0,50}products|remove.{0,50}products|delete.{0,50}products)\b/gi],
+ ['product-management','Product management',/\b(?:product management|add.{0,50}products|edit.{0,50}products|update.{0,50}products|remove.{0,50}products|delete.{0,50}products)\b/gi],
  ['seo','SEO',/\b(?:SEO|search engine optimization)\b/gi],
  ['multi','Multilingual support',/\b(?:multilingual|multiple languages|language switcher)\b/gi],
  ['catalog','Product catalogue',/\b(?:product catalog(?:ue)?|product listing|product listings)\b/gi],
@@ -630,6 +630,15 @@ export const fixtureCases=[
  ['UrbanWear gateway undecided',
   'Include online payment. I have not selected a payment gateway.',
   'gateway','Unclear','open']
+
+  ['Explicit product management',
+  'The website should be easy to manage, and I should be able to add, edit and remove products without technical knowledge.',
+  'product-management','Confirmed','include'],
+
+ ['Admin dashboard is not product management',
+  'Include an admin dashboard to manage products and orders.',
+  'admin','Confirmed','include'],
+ 
 ];
 
 export function runFixtures(){
