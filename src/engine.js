@@ -555,12 +555,6 @@ export const fixtureCases=[
 ['Explicit online payment','Build a website. Include online payment.','payments','Confirmed','include'],
 ['Unselected gateway','Build a website. Payment gateway not selected.','gateway','Unclear','open'],
 ['Explicit page list','Build a website. Include a homepage, product catalogue, shopping cart.','pages','Confirmed','include']
-
-
- // New regression tests.
- ['Explicit online payment','Build a website. Include online payment.','payments','Confirmed','include'],
- ['Unselected gateway','Build a website. Payment gateway not selected.','gateway','Unclear','open'],
- ['Explicit page list','Build a website. Include a homepage, product catalogue, shopping cart.','pages','Confirmed','include']
 ];
 
 export function runFixtures(){
