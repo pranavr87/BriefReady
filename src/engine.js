@@ -36,7 +36,7 @@ const FEATURES=[
  ['upload','File upload',/\b(?:file uploads?|upload files?|image uploads?)\b/gi],
  ['analytics','Analytics',/\b(?:analytics dashboard|analytics|reporting dashboard|reports)\b/gi],
  ['maps','Maps',/\b(?:map integration|google maps|location tracking|maps?)\b/gi],
- ['responsive','Responsive layout',/\b(?:mobile[- ]responsive|responsive design|responsive layout|mobile[- ]friendly|work(?:s)? on mobile|mobile support|support(?:s)? mobile devices|mobile compatibility|mobile devices)\b/gi],
+ ['responsive','Responsive layout',/\b(?:fully responsive|mobile[- ]responsive|responsive design|responsive layout|responsive|mobile[- ]friendly|work(?:s)? on mobile|mobile support|support(?:s)? mobile devices|mobile compatibility|mobile devices)\b/gi],
  ['product-management','Product management',/\b(?:product management|manage products|add.{0,50}products|edit.{0,50}products|update.{0,50}products|remove.{0,50}products|delete.{0,50}products)\b/gi],
  ['seo','SEO',/\b(?:SEO|search engine optimization)\b/gi],
  ['multi','Multilingual support',/\b(?:multilingual|multiple languages|language switcher)\b/gi],
@@ -92,6 +92,17 @@ function contextStatus(ev,value,kind){
 
  if(INJECT.test(ev.quote)||CONDITIONAL.test(context)||/\?\s*$/.test(ev.quote))
   return {status:'Unclear',polarity:'open',reason:'Conditional, questioned or unsafe wording needs confirmation.'};
+
+ if(
+ kind==='feature' &&
+ /\b(?:add|edit|update)\b.{0,60}\bremove\b.{0,30}\bproducts?\b/i.test(context)
+){
+ return {
+  status:'Confirmed',
+  polarity:'include',
+  reason:'Explicit product management actions are requested in the original wording.'
+ };
+}
 
  if(NEG.test(context.replace(/\bnot only\b/gi,''))&&kind==='feature')
   return {status:'Confirmed',polarity:'exclude',reason:'The request explicitly excludes this feature.'};
