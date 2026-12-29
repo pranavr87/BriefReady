@@ -623,22 +623,25 @@ export const fixtureCases=[
   'It should include a homepage, product catalogue, shopping cart, online payment and an admin dashboard to manage products and orders.',
   'pages','Confirmed','include'],
 
+  ['UrbanWear mixed page list',
+  'It should include a homepage, product catalogue, shopping cart, online payment and an admin dashboard to manage products and orders.',
+  'pages','Confirmed','include'],
+
  ['UrbanWear online payment',
   'Include online payment. I have not selected a payment gateway.',
   'payments','Confirmed','include'],
 
  ['UrbanWear gateway undecided',
   'Include online payment. I have not selected a payment gateway.',
-  'gateway','Unclear','open']
+  'gateway','Unclear','open'],
 
-  ['Explicit product management',
+ ['Explicit product management',
   'The website should be easy to manage, and I should be able to add, edit and remove products without technical knowledge.',
   'product-management','Confirmed','include'],
 
  ['Admin dashboard is not product management',
   'Include an admin dashboard to manage products and orders.',
-  'admin','Confirmed','include'],
- 
+  'admin','Confirmed','include']
 ];
 
 export function runFixtures(){
