@@ -520,12 +520,22 @@ export function checklist(items){
  );
 }
 
+
+
 export function diff(before,after){
  const a=new Map(before.map(x=>[x.id,x]));
  const b=new Map(after.map(x=>[x.id,x]));
 
+ const stated=x=>x&&!(
+  x.status==='Missing'&&
+  (!x.evidence||x.evidence.length===0)
+ )?x:undefined;
+
  return [...new Set([...a.keys(),...b.keys()])].flatMap(id=>{
-  const prev=a.get(id),next=b.get(id);
+  const prev=stated(a.get(id));
+  const next=stated(b.get(id));
+
+  if(!prev&&!next)return [];
 
   if(prev&&next&&
    [prev.status,prev.polarity,norm(prev.value)].join('|')===
@@ -545,7 +555,36 @@ export function diff(before,after){
    done:'Recheck tests and completion criteria.'
   }[field];
 
-  return [{id,label:(next||prev).label,kind:!prev?'Added':!next?'Removed':'Changed',prev,next,impact}];
+  let kind;
+
+  if(!prev){
+   kind='Added';
+  }else if(!next){
+   kind='Not mentioned';
+  }else if(
+   prev.polarity!=='exclude'&&
+   next.status==='Confirmed'&&
+   next.polarity==='exclude'
+  ){
+   kind='Removed';
+  }else if(
+   prev.status==='Confirmed'&&
+   prev.polarity==='exclude'&&
+   next.polarity==='include'
+  ){
+   kind='Added';
+  }else{
+   kind='Changed';
+  }
+
+  return [{
+   id,
+   label:(next||prev).label,
+   kind,
+   prev,
+   next,
+   impact
+  }];
  });
 }
 
