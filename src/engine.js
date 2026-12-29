@@ -73,18 +73,75 @@ const titleCase=s=>s.charAt(0).toUpperCase()+s.slice(1);
 function base(id,field,extra={}){
  const f=FIELDS[field];return {id,field,group:f.group,label:f.label,value:'To be confirmed',status:'Missing',polarity:'open',evidence:[],reason:'Not stated in the request.',question:f.question,scores:f.scores,priority:score(f.scores),origin:'rules',...extra};
 }
+
 function addCandidate(map,id,field,value,ev,override={},extra={}){
  let r=base(id,field,{value,evidence:[ev],...override,...extra});
  const prev=map.get(id);
+
  if(prev){
-  const evidence=[...prev.evidence,...r.evidence].filter((e,i,a)=>a.findIndex(x=>x.start===e.start&&x.end===e.end)===i);
-  if(prev.polarity!==r.polarity||(!['features','design'].includes(field)&&norm(prev.value)!==norm(r.value)&&!(field==='pages'&&pageNumber(prev.value)!==null&&pageNumber(prev.value)===pageNumber(r.value)))){
-   r={...prev,status:'Unclear',polarity:'open',value:prev.value===r.value?prev.value:prev.value+' / '+r.value,reason:'Conflicting or multiple values were found. Ask the client to settle them.',evidence};
-  }else if(prev.status==='Unclear'||r.status==='Unclear')r={...prev,status:'Unclear',polarity:'open',reason:'One or more mentions remain uncertain.',evidence};
-  else r={...prev,evidence};
+  const evidence=[...prev.evidence,...r.evidence]
+   .filter((e,i,a)=>a.findIndex(x=>x.start===e.start&&x.end===e.end)===i);
+
+  // Treat repeated website-related wording as one deliverable.
+  if(field==='product'){
+   const webType=/\b(?:website|web application|web app|landing page|e-commerce (?:site|website)|online store|portfolio site)\b/i;
+   const oldWeb=webType.test(prev.value);
+   const newWeb=webType.test(r.value);
+
+   if(oldWeb && newWeb){
+    const ecommerce=/e-commerce|online store/i;
+    let selected=prev.value;
+
+    if(ecommerce.test(r.value)) selected=r.value;
+    else if(ecommerce.test(prev.value)) selected=prev.value;
+    else if(/landing page|portfolio site/i.test(prev.value) &&
+            /website|web application|web app/i.test(r.value)){
+     selected=r.value;
+    }
+
+    map.set(id,{
+     ...prev,
+     value:selected,
+     evidence,
+     status:prev.status==='Unclear'||r.status==='Unclear'?'Unclear':'Confirmed',
+     polarity:prev.status==='Unclear'||r.status==='Unclear'?'open':prev.polarity,
+     reason:prev.status==='Unclear'||r.status==='Unclear'
+      ?'One or more mentions remain uncertain.'
+      :prev.reason
+    });
+    return;
+   }
+  }
+
+  if(prev.polarity!==r.polarity||
+   (!['features','design'].includes(field)&&
+    norm(prev.value)!==norm(r.value)&&
+    !(field==='pages'&&pageNumber(prev.value)!==null&&
+      pageNumber(prev.value)===pageNumber(r.value)))){
+   r={
+    ...prev,
+    status:'Unclear',
+    polarity:'open',
+    value:prev.value===r.value?prev.value:prev.value+' / '+r.value,
+    reason:'Conflicting or multiple values were found. Ask the client to settle them.',
+    evidence
+   };
+  }else if(prev.status==='Unclear'||r.status==='Unclear'){
+   r={
+    ...prev,
+    status:'Unclear',
+    polarity:'open',
+    reason:'One or more mentions remain uncertain.',
+    evidence
+   };
+  }else{
+   r={...prev,evidence};
+  }
  }
+
  map.set(id,r);
 }
+
 export function analyze(text,modelCandidates=[]){
  text=String(text??'');
  if(!text.trim())throw Error('Paste a project request first.');
