@@ -30,12 +30,15 @@ const FEATURES=[
  ['search','Search',/\b(?:search bar|search function|search functionality|search feature|site search)\b/gi],
  ['admin','Admin dashboard',/\b(?:admin dashboard|admin panel|admin portal|admin access)\b/gi],
  ['notifications','Notifications',/\b(?:push notifications?|email notifications?|notifications?)\b/gi],
+ ['restaurant-dashboard','Restaurant dashboard',/\b(?:restaurant owners?|restaurants?)\b.{0,100}\b(?:separate )?dashboard\b/gi],
+ ['delivery-status','Delivery status updates',/\b(?:delivery partners?|delivery personnel|drivers?)\b.{0,100}\b(?:update|change|manage|mark)\b.{0,50}\b(?:delivery|order)\s+status\b/gi],
  ['profiles','User profiles',/\b(?:user profiles?|profile page|account profiles?)\b/gi],
  ['chat','Chat / chatbot',/\b(?:live chat|chatbot|chat feature|messaging)\b/gi],
  ['cart','Shopping cart',/\b(?:shopping cart|add to cart|cart functionality|shopping basket)\b/gi],
  ['upload','File upload',/\b(?:file uploads?|upload files?|image uploads?)\b/gi],
  ['analytics','Analytics',/\b(?:analytics dashboard|analytics|reporting dashboard|reports)\b/gi],
  ['maps','Maps',/\b(?:map integration|google maps|location tracking|maps?)\b/gi],
+ ['order-tracking','Order tracking',/\b(?:real[- ]time|live)\s+order tracking\b|\btrack(?:ing)?\s+(?:food )?orders?\b/gi],
  ['responsive','Responsive layout',/\b(?:fully responsive|mobile[- ]responsive|responsive design|responsive layout|responsive|mobile[- ]friendly|work(?:s)? on mobile|mobile support|support(?:s)? mobile devices|mobile compatibility|mobile devices)\b/gi],
  ['product-management','Product management',/\b(?:product management|add.{0,50}products|edit.{0,50}products|update.{0,50}products|remove.{0,50}products|delete.{0,50}products)\b/gi],
  ['seo','SEO',/\b(?:SEO|search engine optimization)\b/gi],
@@ -146,6 +149,32 @@ function addCandidate(map,id,field,value,ev,override={},extra={}){
    .filter((e,i,a)=>a.findIndex(x=>x.start===e.start&&x.end===e.end)===i);
 
   if(field==='product'){
+   const mobileType=/\b(?:android|ios)\b/i;
+
+ if(mobileType.test(prev.value)&&mobileType.test(r.value)){
+  const platforms=[
+   ...new Set(
+    [...prev.value.matchAll(/\b(?:android|ios)\b/gi),
+     ...r.value.matchAll(/\b(?:android|ios)\b/gi)
+    ].map(x=>x[0].toLowerCase())
+   )
+  ];
+
+  const value=platforms.includes('android')&&platforms.includes('ios')
+   ?'Android and iOS mobile application'
+   :titleCase(r.value);
+
+  map.set(id,{
+   ...prev,
+   value,
+   evidence,
+   status:'Confirmed',
+   polarity:'include',
+   reason:'Mobile application platforms are explicitly requested.'
+  });
+  return;
+ }
+
    const webType=/\b(?:website|web application|web app|landing page|e-commerce (?:site|website)|online store|portfolio site)\b/i;
    const oldWeb=webType.test(prev.value);
    const newWeb=webType.test(r.value);
@@ -239,7 +268,10 @@ export function analyze(text,modelCandidates=[]){
  // Product detection.
  matches(/\b(?:e-commerce (?:site|website)|online store|portfolio site|web application|web app|landing page|website|mobile app(?:lication)?|android app(?:lication)?|ios app(?:lication)?|desktop application|automation (?:tool|script|system)|dashboard|API|software platform)\b/gi,(m,ev)=>{
   if(/\bwebsite\s+content\b/i.test(ev.quote))return;
-  if(/\b(?:admin|analytics|reporting)\s+dashboard/i.test(ev.quote)&&m[0].toLowerCase()==='dashboard')return;
+  if(
+ m[0].toLowerCase()==='dashboard' &&
+ /\b(?:admin|analytics|reporting|restaurant|restaurants|delivery partner|delivery partners|customer|vendor|seller|owner)\b/i.test(ev.quote)
+)return;
 
   let value=m[0];
   let s=contextStatus(ev,value,'scope');
