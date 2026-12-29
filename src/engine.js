@@ -23,7 +23,8 @@ const FIELDS={
 
 const FEATURES=[
  ['login','Login / authentication',/\b(?:login|log[ -]?in|sign[ -]?in|authentication|user authentication|registration|sign[ -]?up)\b/gi],
- ['payments','Payment gateway',/\b(?:payment gateway|online payments?|checkout|payments?)\b/gi],
+ ['payments','Online payment',/\b(?:online payments?|payment processing|checkout|payments?)\b/gi],
+ ['gateway','Payment gateway',/\bpayment gateway\b/gi],
  ['contact','Contact form',/\bcontact (?:form|page form)\b/gi],
  ['booking','Booking',/\b(?:appointment booking|booking system|book appointments?|reservation system|reservations?)\b/gi],
  ['search','Search',/\b(?:search bar|search function|search functionality|search feature|site search)\b/gi],
@@ -79,6 +80,17 @@ function localContext(quote,match,start){
 
 function contextStatus(ev,value,kind){
  const context=localContext(ev.quote,value,Math.max(0,ev.quote.toLowerCase().indexOf(value.toLowerCase())));
+
+ // A provider or implementation choice that has not been selected
+ // is uncertain, not an explicit exclusion.
+ if(/\b(?:not selected|not yet selected|not chosen|not yet chosen|haven't selected|hasn't selected|have not selected|has not selected|not decided|haven't decided|hasn't decided|have not decided|has not decided)\b/i.test(context)){
+  return {
+   status:'Unclear',
+   polarity:'open',
+   reason:'The provider or implementation choice has not been decided yet.'
+  };
+ }
+
  if(INJECT.test(ev.quote)||CONDITIONAL.test(context)||/\?\s*$/.test(ev.quote))
   return {status:'Unclear',polarity:'open',reason:'Conditional, questioned or unsafe wording needs confirmation.'};
 
@@ -156,6 +168,24 @@ function addCandidate(map,id,field,value,ev,override={},extra={}){
    }
   }
 
+  // Preserve multiple subjective design descriptions.
+  if(field==='design'&&norm(prev.value)!==norm(r.value)){
+   const values=[...new Set(
+    [...String(prev.value).split(' / '),...String(r.value).split(' / ')]
+     .map(x=>x.trim()).filter(Boolean)
+   )];
+
+   map.set(id,{
+    ...prev,
+    value:values.join(' / '),
+    evidence,
+    status:'Unclear',
+    polarity:'open',
+    reason:'Subjective style language needs more specific visual references or acceptance criteria.'
+   });
+   return;
+  }
+
   if(prev.polarity!==r.polarity||
    (!['features','design'].includes(field)&&
     norm(prev.value)!==norm(r.value)&&
@@ -218,6 +248,19 @@ export function analyze(text,modelCandidates=[]){
 
  matches(/\b(?:pages?|screens?)\s*:\s*[^.;!?\n]{3,110}/gi,
   (m,ev)=>addCandidate(map,'pages','pages',m[0],ev,contextStatus(ev,m[0],'scope')));
+
+ // Extract explicit page and screen lists.
+ matches(/\b(?:include|includes|including)\s+(?:a\s+|the\s+)?((?:homepage|home page|about page|services page|contact page|product catalogue|product catalog|shopping cart|login page|registration page|checkout page|profile page|dashboard)(?:\s*,\s*(?:a\s+|the\s+)?(?:homepage|home page|about page|services page|contact page|product catalogue|product catalog|shopping cart|login page|registration page|checkout page|profile page|dashboard))*(?:\s+and\s+(?:a\s+|the\s+)?(?:homepage|home page|about page|services page|contact page|product catalogue|product catalog|shopping cart|login page|registration page|checkout page|profile page|dashboard))?)/gi,
+  (m,ev)=>{
+   const value=m[1]
+    .replace(/\s*,\s*/g,', ')
+    .replace(/\s+and\s+/gi,', ')
+    .replace(/\bproduct catalog\b/gi,'product catalogue');
+
+   const s=contextStatus(ev,m[0],'scope');
+
+   addCandidate(map,'pages','pages',titleCase(value),ev,s);
+  });
 
  matches(/\b(?:modern|simple|clean|minimal(?:ist)?|beautiful|professional|premium|elegant|sleek|user-friendly)\b/gi,
   (m,ev)=>addCandidate(map,'design','design',m[0],ev,{status:'Unclear',polarity:'open',reason:'Subjective style language is not an acceptance criterion.'}));
@@ -508,7 +551,16 @@ export const fixtureCases=[
  ['Done missing','Include login.','done','Missing','open'],
  ['Acceptance explicit','Acceptance criteria: all tests pass.','done','Confirmed','include'],
  ['Subjective style','Keep it simple.','design','Unclear','open'],
- ['Budget missing','Build a website with search bar.','budget','Missing','open']
+ ['Budget missing','Build a website with search bar.','budget','Missing','open'],
+['Explicit online payment','Build a website. Include online payment.','payments','Confirmed','include'],
+['Unselected gateway','Build a website. Payment gateway not selected.','gateway','Unclear','open'],
+['Explicit page list','Build a website. Include a homepage, product catalogue, shopping cart.','pages','Confirmed','include']
+
+
+ // New regression tests.
+ ['Explicit online payment','Build a website. Include online payment.','payments','Confirmed','include'],
+ ['Unselected gateway','Build a website. Payment gateway not selected.','gateway','Unclear','open'],
+ ['Explicit page list','Build a website. Include a homepage, product catalogue, shopping cart.','pages','Confirmed','include']
 ];
 
 export function runFixtures(){
