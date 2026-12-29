@@ -23,7 +23,7 @@ const FIELDS={
 
 const FEATURES=[
  ['login','Login / authentication',/\b(?:login|log[ -]?in|sign[ -]?in|authentication|user authentication|registration|sign[ -]?up)\b/gi],
- ['payments','Online payment',/\b(?:online payments?|payment processing|checkout|payments?)\b/gi],
+ ['payments','Online payment',/\b(?:online payments?|payment processing|checkout|payments?(?!\s+gateway))\b/gi],
  ['gateway','Payment gateway',/\bpayment gateway\b/gi],
  ['contact','Contact form',/\bcontact (?:form|page form)\b/gi],
  ['booking','Booking',/\b(?:appointment booking|booking system|book appointments?|reservation system|reservations?)\b/gi],
@@ -81,8 +81,6 @@ function localContext(quote,match,start){
 function contextStatus(ev,value,kind){
  const context=localContext(ev.quote,value,Math.max(0,ev.quote.toLowerCase().indexOf(value.toLowerCase())));
 
- // A provider or implementation choice that has not been selected
- // is uncertain, not an explicit exclusion.
  if(/\b(?:not selected|not yet selected|not chosen|not yet chosen|haven't selected|hasn't selected|have not selected|has not selected|not decided|haven't decided|hasn't decided|have not decided|has not decided)\b/i.test(context)){
   return {
    status:'Unclear',
@@ -135,7 +133,6 @@ function addCandidate(map,id,field,value,ev,override={},extra={}){
   const evidence=[...prev.evidence,...r.evidence]
    .filter((e,i,a)=>a.findIndex(x=>x.start===e.start&&x.end===e.end)===i);
 
-  // Merge repeated website-related wording into one deliverable.
   if(field==='product'){
    const webType=/\b(?:website|web application|web app|landing page|e-commerce (?:site|website)|online store|portfolio site)\b/i;
    const oldWeb=webType.test(prev.value);
@@ -168,7 +165,6 @@ function addCandidate(map,id,field,value,ev,override={},extra={}){
    }
   }
 
-  // Preserve multiple subjective design descriptions.
   if(field==='design'&&norm(prev.value)!==norm(r.value)){
    const values=[...new Set(
     [...String(prev.value).split(' / '),...String(r.value).split(' / ')]
@@ -228,7 +224,7 @@ export function analyze(text,modelCandidates=[]){
   }
  };
 
- // Product detection: specific deliverables are checked before generic website.
+ // Product detection.
  matches(/\b(?:e-commerce (?:site|website)|online store|portfolio site|web application|web app|landing page|website|mobile app(?:lication)?|android app(?:lication)?|ios app(?:lication)?|desktop application|automation (?:tool|script|system)|dashboard|API|software platform)\b/gi,(m,ev)=>{
   if(/\bwebsite\s+content\b/i.test(ev.quote))return;
   if(/\b(?:admin|analytics|reporting)\s+dashboard/i.test(ev.quote)&&m[0].toLowerCase()==='dashboard')return;
@@ -249,14 +245,46 @@ export function analyze(text,modelCandidates=[]){
  matches(/\b(?:pages?|screens?)\s*:\s*[^.;!?\n]{3,110}/gi,
   (m,ev)=>addCandidate(map,'pages','pages',m[0],ev,contextStatus(ev,m[0],'scope')));
 
- // Extract explicit page and screen lists.
- matches(/\b(?:include|includes|including)\s+(?:a\s+|the\s+)?((?:homepage|home page|about page|services page|contact page|product catalogue|product catalog|shopping cart|login page|registration page|checkout page|profile page|dashboard)(?:\s*,\s*(?:a\s+|the\s+)?(?:homepage|home page|about page|services page|contact page|product catalogue|product catalog|shopping cart|login page|registration page|checkout page|profile page|dashboard))*(?:\s+and\s+(?:a\s+|the\s+)?(?:homepage|home page|about page|services page|contact page|product catalogue|product catalog|shopping cart|login page|registration page|checkout page|profile page|dashboard))?)/gi,
+ // Extract page and screen names from mixed requirement lists.
+ // Non-page features are ignored, while later page names are still captured.
+ matches(/\b(?:include|includes|including)\s+([^.;!?\n]{3,250})/gi,
   (m,ev)=>{
-   const value=m[1]
-    .replace(/\s*,\s*/g,', ')
-    .replace(/\s+and\s+/gi,', ')
-    .replace(/\bproduct catalog\b/gi,'product catalogue');
+   const pageTerms=[
+    'admin dashboard',
+    'homepage',
+    'home page',
+    'about page',
+    'services page',
+    'contact page',
+    'product catalogue',
+    'product catalog',
+    'shopping cart',
+    'login page',
+    'registration page',
+    'checkout page',
+    'profile page',
+    'dashboard'
+   ];
 
+   const termRx=new RegExp(
+    '\\b(?:'+pageTerms.join('|')+')\\b',
+    'gi'
+   );
+
+   const found=[];
+
+   for(const match of m[1].matchAll(termRx)){
+    let value=match[0]
+     .replace(/\bproduct catalog\b/i,'product catalogue');
+
+    if(!found.some(x=>x.toLowerCase()===value.toLowerCase())){
+     found.push(value);
+    }
+   }
+
+   if(!found.length)return;
+
+   const value=found.join(', ');
    const s=contextStatus(ev,m[0],'scope');
 
    addCandidate(map,'pages','pages',titleCase(value),ev,s);
@@ -356,6 +384,24 @@ export function analyze(text,modelCandidates=[]){
   }
 
   const ev={quote:c.quote,start,end:start+c.quote.length};
+
+  // Prevent Gemini from creating a duplicate feature row
+  // when the same feature is already detected by rule-based extraction.
+  if(field==='features'){
+   const duplicateFeature=FEATURES.some(([featureId,,rx])=>{
+    rx.lastIndex=0;
+    const mentioned=rx.test(c.quote);
+    rx.lastIndex=0;
+
+    return mentioned &&
+     map.has(featureId) &&
+     map.get(featureId).evidence.some(e=>
+      Math.max(e.start,ev.start)<Math.min(e.end,ev.end)
+     );
+   });
+
+   if(duplicateFeature)continue;
+  }
 
   const overlaps=[...map.values()].some(r=>
    r.evidence.some(e=>Math.max(e.start,ev.start)<Math.min(e.end,ev.end))&&
@@ -493,8 +539,8 @@ export function diff(before,after){
 
 export const fixtureCases=[
  ['Explicit login','Build a website with login.','login','Confirmed','include'],
- ['Optional payment','Build a website. Maybe add payment gateway.','payments','Unclear','open'],
- ['Excluded payment','Build a website. No payment gateway.','payments','Confirmed','exclude'],
+ ['Optional payment gateway','Build a website. Maybe add payment gateway.','gateway','Unclear','open'],
+ ['Excluded payment gateway','Build a website. No payment gateway.','gateway','Confirmed','exclude'],
  ['Contradiction','Include login. No login.','login','Unclear','open'],
  ['Vague deadline','Deliver ASAP.','deadline','Unclear','open'],
  ['Exact budget','Budget: INR 20,000.','budget','Confirmed','include'],
@@ -514,7 +560,7 @@ export const fixtureCases=[
  ['Ambiguous numeric date','Deliver by 01/02/2027.','deadline','Unclear','open'],
  ['Multiple excluded functions','No login and payments.','payments','Confirmed','exclude'],
  ['Shared optional wording','Maybe include login and payments.','payments','Unclear','open'],
- ['Distinct negation','No login but include payment gateway.','payments','Confirmed','include'],
+ ['Distinct negation','No login but include payment gateway.','gateway','Confirmed','include'],
  ['Explicit notifications','Include push notifications.','notifications','Confirmed','include'],
  ['Optional notifications','Notifications are optional.','notifications','Unclear','open'],
  ['Excluded contact form','No contact form.','contact','Confirmed','exclude'],
@@ -552,9 +598,26 @@ export const fixtureCases=[
  ['Acceptance explicit','Acceptance criteria: all tests pass.','done','Confirmed','include'],
  ['Subjective style','Keep it simple.','design','Unclear','open'],
  ['Budget missing','Build a website with search bar.','budget','Missing','open'],
-['Explicit online payment','Build a website. Include online payment.','payments','Confirmed','include'],
-['Unselected gateway','Build a website. Payment gateway not selected.','gateway','Unclear','open'],
-['Explicit page list','Build a website. Include a homepage, product catalogue, shopping cart.','pages','Confirmed','include']
+ ['Explicit online payment','Build a website. Include online payment.','payments','Confirmed','include'],
+ ['Unselected gateway','Build a website. Payment gateway not selected.','gateway','Unclear','open'],
+ ['Explicit page list','Build a website. Include a homepage, product catalogue, shopping cart.','pages','Confirmed','include'],
+
+ // UrbanWear regression tests
+ ['UrbanWear product',
+  'I want to build an e-commerce website for my clothing brand called UrbanWear.',
+  'product','Confirmed','include'],
+
+ ['UrbanWear mixed page list',
+  'It should include a homepage, product catalogue, shopping cart, online payment and an admin dashboard to manage products and orders.',
+  'pages','Confirmed','include'],
+
+ ['UrbanWear online payment',
+  'Include online payment. I have not selected a payment gateway.',
+  'payments','Confirmed','include'],
+
+ ['UrbanWear gateway undecided',
+  'Include online payment. I have not selected a payment gateway.',
+  'gateway','Unclear','open']
 ];
 
 export function runFixtures(){
